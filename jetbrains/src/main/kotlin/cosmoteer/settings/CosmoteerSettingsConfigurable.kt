@@ -117,6 +117,14 @@ class CosmoteerSettingsConfigurable : BoundConfigurable("Cosmoteer Rules") {
                     )
             }
             row {
+                checkBox("Flag overrides an inherited member never sees")
+                    .bindSelected(state::validateUnreachedOverrides)
+                    .comment(
+                        "Marks an override that inherited Stats or components keep reading from the base, " +
+                        "because a plain & path stays in the file it is written in."
+                    )
+            }
+            row {
                 checkBox("Check the mod.rules manifest")
                     .bindSelected(state::validateModManifest)
                     .comment(

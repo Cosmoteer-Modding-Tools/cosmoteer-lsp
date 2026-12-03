@@ -42,6 +42,7 @@ class CosmoteerSettings : PersistentStateComponent<CosmoteerSettings.SettingsSta
         var validateUnusedConstants: Boolean = true
         var validateDuplicateFields: Boolean = true
         var validateRedundantOverrides: Boolean = true
+        var validateUnreachedOverrides: Boolean = true
         var validateModManifest: Boolean = true
         var validatePartGeometry: Boolean = true
         var validateGalaxyGenerators: Boolean = true
@@ -137,6 +138,7 @@ class CosmoteerSettings : PersistentStateComponent<CosmoteerSettings.SettingsSta
             "validateUnusedConstants" to state.validateUnusedConstants,
             "validateDuplicateFields" to state.validateDuplicateFields,
             "validateRedundantOverrides" to state.validateRedundantOverrides,
+            "validateUnreachedOverrides" to state.validateUnreachedOverrides,
             "validateModManifest" to state.validateModManifest,
             "validatePartGeometry" to state.validatePartGeometry,
             "validateGalaxyGenerators" to state.validateGalaxyGenerators,

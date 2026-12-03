@@ -87,7 +87,9 @@ export const insertAt = (text: string, offset: number, newText: string): TextEdi
  */
 export const memberSpan = (element: AbstractNode): ByteSpan | null => {
     if (isAssignmentNode(element)) {
-        const end = element.right?.position.end ?? element.left.position.end;
+        // A trailing `=` (`S = &X =`) makes the value itself an assignment, which has no position, so
+        // the member ends at its name.
+        const end = element.right?.position?.end ?? element.left.position.end;
         return { start: element.left.position.start, end };
     }
     if (!element.position) return null;

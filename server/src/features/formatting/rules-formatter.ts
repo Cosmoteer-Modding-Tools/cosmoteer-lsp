@@ -203,6 +203,20 @@ const isEquivalent = (original: string, originalTokens: Token[], originalSpans: 
     return oldComments.length === newComments.length && oldComments.every((c, i) => c === newComments[i]);
 };
 
+/**
+ * Whether a rewrite of a `.rules` text lexes to the same tokens and comments, the guarantee every
+ * edit the formatter offers is held to, a partial one for a selection included.
+ *
+ * @param original the text before the rewrite.
+ * @param rewritten the text after it.
+ * @returns true when the two are lexically equivalent.
+ */
+export const isLexicallyEquivalent = (original: string, rewritten: string): boolean => {
+    const tokens = lexer(original);
+    const spans = collectSpans(original, tokens);
+    return spans !== null && isEquivalent(original, tokens, spans, rewritten);
+};
+
 /** One line of the output, before the blank-line runs are capped. */
 interface RenderedLine {
     content: string;

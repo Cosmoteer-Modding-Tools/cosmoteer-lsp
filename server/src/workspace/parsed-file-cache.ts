@@ -1,8 +1,9 @@
 import { Stats } from 'fs';
-import { stat } from 'fs/promises';
+import { readFile, stat } from 'fs/promises';
 import { AbstractNodeDocument } from '../core/ast/ast';
 import { ParserResultRegistrar } from '../document/parser-result-registrar';
-import { parseFile } from '../utils/ast.utils';
+import { noteDocumentSource } from '../document/reference-location';
+import { parseText } from '../utils/ast.utils';
 import { recordNavigationDep } from './navigation-deps';
 import { perfCount } from '../utils/perf-counters';
 // Type-only on purpose: the cache reads nothing out of the workspace service at runtime, it only
@@ -138,7 +139,9 @@ export const getParsedFileDocument = async (file: FileWithPath): Promise<Abstrac
         return existing;
     }
     perfCount('pin.parse');
-    const document = await parseFile(file);
+    const text = await readFile(file.path, { encoding: 'utf-8' });
+    const document = parseText(text, file.path);
+    noteDocumentSource(document, text);
     file.content.parsedDocument = document;
     // A pin that really went stale means the file changed with no watcher event behind it, which is
     // what a game update installed mid session looks like. Everything derived from the old tree is

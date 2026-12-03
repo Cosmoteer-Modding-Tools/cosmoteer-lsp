@@ -3,14 +3,13 @@ import { ExecuteCommandRequest, LanguageClient } from 'vscode-languageclient/nod
 import {
     CreateComponentArgs,
     CreateComponentFailure,
+    CreateComponentInsert,
     CreateComponentResult,
 } from '../../../shared/create-component.types';
-import { InsertSnippetArgs } from '../../../shared/snippet-action.types';
 
 /**
- * The code actions whose edit ends with the caret on a tab stop, which a workspace edit cannot do, so
- * the text is written here: the plain snippet insertion, and the component declaration whose kind the
- * author picks first.
+ * The component declaration whose kind the author picks first. The pick is a question only the
+ * editor can ask, so the declaration is written here, with the caret left on its first tab stop.
  */
 
 /**
@@ -19,13 +18,6 @@ import { InsertSnippetArgs } from '../../../shared/snippet-action.types';
  * off the reference, and only they know it.
  */
 const CREATE_COMPONENT_LOCAL_COMMAND = 'cosmoteer.createComponentFromAction';
-
-/**
- * The command the server's snippet-bearing code actions carry. The server does not claim it, and it
- * cannot: a `WorkspaceEdit` has no way to carry a tab stop, so the text is written here, where the
- * editor can leave the caret where the author has to type next.
- */
-const INSERT_SNIPPET_LOCAL_COMMAND = 'cosmoteer.insertSnippetFromAction';
 
 /**
  * What to say when no component can be declared, one message per reason the server reports.
@@ -65,7 +57,7 @@ function createComponentProblemMessage(result: CreateComponentResult | null): st
  *
  * @param insert the file, the range and the snippet to write.
  */
-async function insertSnippetAt(insert: InsertSnippetArgs): Promise<void> {
+async function insertSnippetAt(insert: CreateComponentInsert): Promise<void> {
     const document = await workspace.openTextDocument(Uri.parse(insert.uri));
     const editor = await window.showTextDocument(document);
     const range = new Range(
@@ -76,7 +68,7 @@ async function insertSnippetAt(insert: InsertSnippetArgs): Promise<void> {
 }
 
 /**
- * Registers the two commands.
+ * Registers the command.
  *
  * @param context the extension context the disposables go into.
  * @param client the language client the component command runs through.
@@ -112,13 +104,6 @@ export function registerSnippetActions(context: ExtensionContext, client: Langua
                 return;
             }
             await insertSnippetAt(written.insert);
-        }),
-        // The command the server's snippet-bearing code actions carry, which writes the text and leaves
-        // the caret on the first tab stop. The edit cannot come through the code action itself: the
-        // protocol's edits are plain text.
-        commands.registerCommand(INSERT_SNIPPET_LOCAL_COMMAND, async (args?: InsertSnippetArgs) => {
-            if (!args?.uri || typeof args.snippet !== 'string') return;
-            await insertSnippetAt(args);
         })
     );
 }

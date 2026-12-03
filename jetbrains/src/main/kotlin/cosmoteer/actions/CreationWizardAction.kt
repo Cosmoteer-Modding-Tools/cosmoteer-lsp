@@ -7,7 +7,7 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import cosmoteer.lsp.commandResultOf
@@ -166,5 +166,5 @@ fun wiringNotes(answer: JsonObject): List<String> {
  */
 fun openCreatedFile(project: Project, path: String?) {
     val file = path?.let { LocalFileSystem.getInstance().refreshAndFindFileByPath(it) }
-    if (file != null) FileEditorManager.getInstance(project).openFile(file, true)
+    if (file != null) OpenFileDescriptor(project, file).navigate(true)
 }

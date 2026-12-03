@@ -42,6 +42,7 @@ import { validateDefaultValuedFields } from '../features/diagnostics/validator.d
 import { validateUnusedConstants } from '../features/diagnostics/validator.unused-constant';
 import { validateDuplicateFields } from '../features/diagnostics/validator.duplicate-fields';
 import { validateRedundantOverrides } from '../features/diagnostics/validator.redundant-override';
+import { validateUnreachedOverrides } from '../features/diagnostics/validator.unreached-override';
 import { validatePartGeometry } from '../features/diagnostics/validator.part-geometry';
 import { validateSpriteGeometry } from '../features/diagnostics/validator.sprite-geometry';
 import { validateRenderLayers } from '../features/diagnostics/validator.render-layer';
@@ -319,6 +320,14 @@ export const DOCUMENT_PASSES: readonly DocumentPass[] = [
         setting: 'validateRedundantOverrides',
         counter: 'scan.vRedundantOverrideMs',
         run: ({ document, text, cancelToken }) => validateRedundantOverrides(document, text, cancelToken),
+    },
+    // An override an inherited member never sees, because the base reads it through a plain `&`
+    // path that resolves in the base's own file.
+    {
+        code: 'validateUnreachedOverrides',
+        setting: 'validateUnreachedOverrides',
+        counter: 'scan.vUnreachedOverrideMs',
+        run: ({ document, text, cancelToken }) => validateUnreachedOverrides(document, text, cancelToken),
     },
     // Part-grid values the part's own size puts out of the game's reach (a door location off the
     // perimeter ring, a blocked cell or a per-cell map key outside the part), plus a `PhysicalRect`

@@ -6,12 +6,12 @@ import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
 plugins {
     id("java")
     id("org.jetbrains.kotlin.jvm")
-    id("org.jetbrains.intellij.platform") version "2.19.0"
+    id("org.jetbrains.intellij.platform") version "2.20.1"
     id("org.jetbrains.changelog") version "2.5.0"
 }
 
 group = "modding.cosmoteer.tools"
-version = "1.1.6"
+version = "1.2.0"
 
 repositories {
     mavenCentral()
@@ -25,7 +25,7 @@ dependencies {
         // Community baseline: the plugin runs on every JetBrains IDE (IDEA, Rider, PyCharm, ...)
         // because LSP4IJ replaces the Ultimate-only native LSP API.
         create("IC", "2024.3.5")
-        plugins(listOf("com.redhat.devtools.lsp4ij:0.21.0"))
+        plugins(listOf("com.redhat.devtools.lsp4ij:0.30.2"))
         bundledPlugin("org.jetbrains.plugins.textmate")
         pluginVerifier()
         zipSigner()
@@ -84,7 +84,7 @@ intellijPlatform {
             // upload itself; keep anything platform-version-sensitive out of the code (see PluginPaths).
             // The Community edition is no longer published from 2025.3 on, so the latest stable is the
             // unified IntelliJ IDEA distribution rather than another IntellijIdeaCommunity build.
-            create(IntelliJPlatformType.IntellijIdea, "2026.2.3")
+            create(IntelliJPlatformType.IntellijIdea, "2026.3")
             // Rider is the primary target audience (C# modders), verify against it explicitly.
             // Rider ships only as an installer, which the verifier can't unpack, so pull the
             // archive distribution instead (useInstaller = false). See plugin issue #1852.
@@ -151,8 +151,7 @@ tasks.withType<PrepareSandboxTask>().configureEach {
 tasks.patchPluginXml {
     changeNotes.set(provider {
         changelog.renderItem(
-            changelog
-                .getUnreleased()
+            (changelog.getOrNull(project.version.toString()) ?: changelog.getUnreleased())
                 .withHeader(false)
                 .withEmptySections(false),
             Changelog.OutputType.HTML

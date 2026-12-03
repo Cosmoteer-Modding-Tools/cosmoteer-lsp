@@ -143,12 +143,28 @@ export type ValidationErrorData = {
      */
     addModDependency?: { token: string; name: string };
     /**
+     * Plain references in base files the author owns, rewritten to the `&~/Base/:/Member` form so
+     * every inheritor reads its own value. The edits land in those base files rather than in the file
+     * the diagnostic sits in, so each carries the text it replaces and is refused when the base has
+     * moved on since the pass.
+     */
+    virtualize?: {
+        title: string;
+        changes: Array<{ uri: string; start: number; end: number; oldText: string; newText: string }>;
+    };
+    /**
      * A quick fix spanning several byte-offset edits in the same file, for migrations a single
      * replacement cannot express (e.g. `Flammable = false` deletes its line and appends
      * `non_flammable` to the sibling `TypeCategories` list). Spans must not overlap. An edit whose
      * `newText` is empty is a removal and gets the same whole-line widening as `remove`.
      */
-    rewrite?: { title: string; edits: Array<{ start: number; end: number; newText: string }> };
+    rewrite?: {
+        title: string;
+        edits: Array<{ start: number; end: number; newText: string }>;
+        /** Set when the fix changes what the game reads, so it is offered one finding at a time and
+         *  never applied by the file-wide fix-all. */
+        manual?: boolean;
+    };
     /**
      * Marks the finding as an old-game-version leftover the workspace migration command handles.
      * `version` is the game version that made the change (undefined when the changelog does not

@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## 1.2.0 - 2026-12-03
+
+### Added
+
+- A part that overrides a value its inherited `Stats` or components read through a plain `&` path now gets a note on the override. Those references stay in the base file, so the stat keeps showing the base's number until the reader is overridden too. A quick fix copies those readers into the part where the copy reads the new value. When the base file belongs to the mod, another rewrites its references to `&~/Part/:/…` so every inheriting part reads its own value. Turn it off with "Flag overrides an inherited member never sees" in the plugin settings.
+
+- Reformat Code on a selection formats only the selected lines.
+
+### Changed
+
+- The language server library is updated, which fixes several shutdown and progress reporting races between the IDE and the server.
+
+- With LSP4IJ 0.30 or newer, "Make '…' modifiable" leaves the caret in the new `Modifiers` list, ready to type. Older LSP4IJ versions still get the same text without the caret placed.
+
+### Fixed
+
+- A member with a stray `=` after its value, such as `S = &X =`, no longer makes the quick fixes, refactorings, part editor and part table fail on that file.
+
 ## 1.1.6 - 2026-11-18
 
 ### Added

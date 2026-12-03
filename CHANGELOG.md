@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.2.0
+
+### Added
+
+- A part that overrides a value its inherited `Stats` or components read through a plain `&` path now gets a note on the override. Those references stay in the base file, so the stat keeps showing the base's number until the reader is overridden too. A quick fix copies those readers into the part where the copy reads the new value. When the base file belongs to the mod, another rewrites its references to `&~/Part/:/…` so every inheriting part reads its own value. Turn it off with `cosmoteerLSPRules.diagnostics.validateUnreachedOverrides`.
+
+- Format Selection now works in `.rules` and `.shader` files and formats only the selected lines, several selections at once included.
+
+### Changed
+
+- The language client and server libraries are updated, which fixes several startup, shutdown and progress reporting races between the editor and the server.
+
+- The quick fixes that leave the caret on a spot to type now use the editor's standard snippet support instead of a command of their own.
+
+### Fixed
+
+- "Make '…' modifiable" no longer indents the block it writes twice.
+
+- A member with a stray `=` after its value, such as `S = &X =`, no longer makes the quick fixes, refactorings, part editor and part table fail on that file.
+
 ## 1.1.6
 
 ### Added

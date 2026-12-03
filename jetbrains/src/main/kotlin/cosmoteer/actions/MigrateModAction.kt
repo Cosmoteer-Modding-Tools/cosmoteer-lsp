@@ -7,7 +7,7 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.testFramework.LightVirtualFile
@@ -154,7 +154,7 @@ class MigrateModAction : AnAction() {
             if (manual.size() > 0 || fixes > 0) {
                 val report = LightVirtualFile("Cosmoteer Migration Report.md", buildReport(summary))
                 report.isWritable = false
-                FileEditorManager.getInstance(project).openFile(report, true)
+                OpenFileDescriptor(project, report).navigate(true)
             }
         }
     }

@@ -8,7 +8,7 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.testFramework.LightVirtualFile
 import cosmoteer.lsp.executeServerCommand
@@ -77,7 +77,7 @@ class ImportGameLogAction : AnAction() {
             }
             val report = LightVirtualFile("Cosmoteer Game Log.md", buildReport(answer!!))
             report.isWritable = false
-            FileEditorManager.getInstance(project).openFile(report, true)
+            OpenFileDescriptor(project, report).navigate(true)
         }
     }
 
