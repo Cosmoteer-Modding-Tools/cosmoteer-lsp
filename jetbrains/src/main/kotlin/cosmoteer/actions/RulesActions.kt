@@ -6,10 +6,10 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Computable
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.redhat.devtools.lsp4ij.LSPIJUtils
@@ -59,15 +59,15 @@ abstract class RulesCaretAction : RulesFileAction() {
  * @returns the params, or null when the file carries no document.
  */
 fun positionParamsFor(file: VirtualFile, offset: Int): TextDocumentPositionParams? =
-    ReadAction.compute<TextDocumentPositionParams?, RuntimeException> {
-        val document = FileDocumentManager.getInstance().getDocument(file) ?: return@compute null
+    ApplicationManager.getApplication().runReadAction(Computable {
+        val document = FileDocumentManager.getInstance().getDocument(file) ?: return@Computable null
         val safeOffset = offset.coerceIn(0, document.textLength)
         val line = document.getLineNumber(safeOffset)
         TextDocumentPositionParams(
             TextDocumentIdentifier(LSPIJUtils.toUri(file).toASCIIString()),
             Position(line, safeOffset - document.getLineStartOffset(line))
         )
-    }
+    })
 
 /**
  * Asks the server for a markdown report and opens it as a read-only in-memory document, which the
@@ -97,7 +97,7 @@ fun showServerMarkdown(
             }
             val report = LightVirtualFile(reportName, markdown)
             report.isWritable = false
-            FileEditorManager.getInstance(project).openFile(report, true)
+            OpenFileDescriptor(project, report).navigate(true)
         }
     }
 }

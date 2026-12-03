@@ -4,7 +4,7 @@
     "description": "A complete language server for Cosmoteer rules",
     "author": "Cosmoteer Modding Tools",
     "license": "MIT",
-    "version": "1.1.6",
+    "version": "1.2.0",
     "repository": {
         "type": "git",
         "url": "https://github.com/Cosmoteer-Modding-Tools/cosmoteer-lsp"
@@ -513,6 +513,12 @@
                         "default": true,
                         "description": "Fade a field whose value the group already inherits from its base, so writing it leaves the game exactly where deleting it would. Offers a remove quick fix. Only judged when the whole inheritance chain could be read and neither copy carries a reference that would mean something else from where it is written. Shown as an editor hint, not in the Problems panel."
                     },
+                    "cosmoteerLSPRules.diagnostics.validateUnreachedOverrides": {
+                        "scope": "resource",
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Flag an override that an inherited member never sees. A plain & path is resolved in the file it is written in, so when a part overrides a value that its inherited Stats or components read through such a path, they keep reading the base's value. The finding names the inherited members to override as well, with a quick fix that copies them into the part where the copy reads the new value, and, when the base file is the mod's own, one that rewrites its references to the &~/Part/:/… form so every inheriting part reads its own value."
+                    },
                     "cosmoteerLSPRules.diagnostics.validateModManifest": {
                         "scope": "resource",
                         "type": "boolean",
@@ -879,20 +885,19 @@
         "docs:scaffold": "node tools/docsgen/docsgen.mjs scaffold",
         "docs:compile": "node tools/docsgen/docsgen.mjs compile",
         "docs:lint": "node tools/docsgen/docsgen.mjs lint",
-        "l10n": "npx @vscode/l10n-dev export --outDir ./l10n .\\server .\\client"
+        "l10n": "npx --yes @vscode/l10n-dev@0.0.35 export --outDir ./l10n .\\server .\\client"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
         "@types/mocha": "^10.0.10",
         "@types/node": "^24",
-        "@vscode/l10n-dev": "^0.0.35",
         "@vscode/test-electron": "^3.1.0",
         "esbuild": "^0.28.2",
-        "eslint": "^10.14.0",
+        "eslint": "^10.16.0",
         "eslint-config-prettier": "^10.1.8",
         "mocha": "^12.0.3",
         "prettier": "3.9.10",
         "typescript": "^6.0.3",
-        "typescript-eslint": "^8.72.1"
+        "typescript-eslint": "^8.74.0"
     }
 }

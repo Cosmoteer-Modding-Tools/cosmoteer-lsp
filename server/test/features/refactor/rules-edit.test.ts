@@ -140,6 +140,14 @@ describe('memberSpan and spanIsCurrent', () => {
         expect(text.slice(span!.start, span!.end)).toBe('Cost = 9500');
     });
 
+    it('ends an assignment whose value the parser recovered without a position at its name', () => {
+        // A trailing `=` makes the value itself an assignment, and an assignment has no position.
+        const text = 'Part\n{\n\tS = &X =\n}\n';
+        const assignment = firstGroup(parse(text)).elements.find(isAssignmentNode);
+        const span = memberSpan(assignment!);
+        expect(text.slice(span!.start, span!.end)).toBe('S');
+    });
+
     it('runs a named container from its identifier to its closer', () => {
         const text = 'Part {\n\tFoo {\n\t\tA = 1\n\t}\n}';
         const inner = firstGroup(parse(text)).elements.find(isGroupNode);

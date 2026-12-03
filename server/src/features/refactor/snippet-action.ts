@@ -1,13 +1,6 @@
-import { CodeAction, CodeActionKind, Diagnostic, Range, TextEdit } from 'vscode-languageserver';
-import { InsertSnippetArgs } from '../../../../shared/snippet-action.types';
-import { hasSnippetCodeActionCapability } from '../../capabilities';
-
-/**
- * The client's own command for writing a snippet into the editor. The server deliberately leaves it
- * out of its `executeCommandProvider`: a tab stop only exists inside an editor, and a `WorkspaceEdit`
- * has no way to carry one, so the client is the only place this can run.
- */
-export const INSERT_SNIPPET_ACTION_COMMAND = 'cosmoteer.insertSnippetFromAction';
+import { CodeAction, CodeActionKind, Diagnostic, Range, SnippetTextEdit, TextEdit } from 'vscode-languageserver';
+import { TextDocument } from 'vscode-languageserver-textdocument';
+import { hasSnippetEditCapability } from '../../capabilities';
 
 /**
  * The plain text a snippet body stands for, so a client that cannot place a tab stop still gets the
@@ -48,31 +41,46 @@ export const plainTextOf = (snippet: string): string => {
 
 /**
  * A code action that writes a snippet where the client can place tab stops, and the same text
- * without them where it cannot. The two forms are never both sent: a client applies a code action's
- * edit and then runs its command, so carrying the edit and the command together would write the
- * text twice.
+ * without them where it cannot. A client that applies snippet edits gets the snippet as a
+ * `SnippetTextEdit`, which VS Code and LSP4IJ start in the editor the action runs in. Any other
+ * client gets the plain text.
+ *
+ * The two editors disagree about the further lines of a snippet: VS Code indents each by the
+ * whitespace in front of the edit on its first line, LSP4IJ writes them as given. An edit starting at
+ * the beginning of its line, with that line's indentation written into the snippet, reads the same in
+ * both. A multi-line snippet behind other text on its line cannot be written that way, so it goes out
+ * as plain text.
  *
  * @param action the title, kind, target file and diagnostics the offer carries.
+ * @param document the open document the edit is written into.
  * @param range the span the snippet replaces, empty for a pure insertion.
  * @param snippet the snippet body, in the tab-stop syntax both clients read.
  * @returns the offer, in whichever form this client can apply.
  */
 export const snippetCodeAction = (
     action: { title: string; kind: CodeActionKind; uri: string; diagnostics?: Diagnostic[]; isPreferred?: boolean },
+    document: TextDocument,
     range: Range,
     snippet: string
 ): CodeAction => {
     const { title, kind, uri, diagnostics, isPreferred } = action;
-    if (!hasSnippetCodeActionCapability) {
+    const lead = document.getText(Range.create(range.start.line, 0, range.start.line, range.start.character));
+    const indented = lead.trim() === '';
+    if (!hasSnippetEditCapability || (!indented && snippet.includes('\n'))) {
         const edit: TextEdit = { range, newText: plainTextOf(snippet) };
         return { title, kind, diagnostics, isPreferred, edit: { changes: { [uri]: [edit] } } };
     }
-    const args: InsertSnippetArgs = { uri, range, snippet };
+    const edit: SnippetTextEdit = indented
+        ? {
+              range: Range.create(range.start.line, 0, range.end.line, range.end.character),
+              snippet: { kind: 'snippet', value: lead + snippet },
+          }
+        : { range, snippet: { kind: 'snippet', value: snippet } };
     return {
         title,
         kind,
         diagnostics,
         isPreferred,
-        command: { title, command: INSERT_SNIPPET_ACTION_COMMAND, arguments: [args] },
+        edit: { documentChanges: [{ textDocument: { uri, version: null }, edits: [edit] }] },
     };
 };

@@ -35,7 +35,6 @@ import {
     hasPullDiagnosticsCapability,
     hasWorkspaceFolderCapability,
     readClientCapabilities,
-    readInitializationOptions,
 } from '../../capabilities';
 import { connection, documents } from '../context';
 import { invalidateDerivedCaches } from '../document-caches';
@@ -88,12 +87,11 @@ function describeFailure(error: unknown): string {
  * Answers the capability handshake. What the client is able to do is read out of the
  * capabilities it sends, and what the server offers is declared back to it.
  *
- * @param params the client's capabilities and the initialization options it was started with.
+ * @param params the client's capabilities.
  * @returns the capabilities the server advertises for this session.
  */
 const handleInitialize = async (params: InitializeParams) => {
     readClientCapabilities(params.capabilities);
-    readInitializationOptions(params.initializationOptions);
     const result: InitializeResult = {
         capabilities: {
             // Every position the server hands out is a UTF-16 offset (`TextDocument.positionAt` and
@@ -150,6 +148,7 @@ const handleInitialize = async (params: InitializeParams) => {
                 retriggerCharacters: [','],
             },
             documentFormattingProvider: true,
+            documentRangeFormattingProvider: { rangesSupport: true },
             codeActionProvider: {
                 codeActionKinds: [
                     CodeActionKind.QuickFix,

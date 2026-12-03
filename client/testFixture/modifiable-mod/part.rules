@@ -1,0 +1,12 @@
+Part
+{
+	ID = test_part
+	Components
+	{
+		thruster
+		{
+			Type = Thruster
+			Force = 4.5
+		}
+	}
+}

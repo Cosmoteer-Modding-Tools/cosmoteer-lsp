@@ -38,19 +38,11 @@ const actionsAt = (text: string, needle: string): CodeAction[] => {
     return makeModifiableCodeActions(parsed, document, offset, URI);
 };
 
-/** The document as the offer would leave it, read through the plain form of its snippet. */
+/** The document as the offer would leave it, through the plain form a client without snippet edits gets. */
 const applied = (action: CodeAction, text: string): string => {
-    const args = action.command?.arguments?.[0] as
-        | {
-              range: { start: { line: number; character: number }; end: { line: number; character: number } };
-              snippet: string;
-          }
-        | undefined;
-    const document = TextDocument.create(URI, 'rules', 0, text);
-    if (args) return TextDocument.applyEdits(document, [{ range: args.range, newText: plainTextOf(args.snippet) }]);
     const edits = action.edit?.changes?.[URI];
-    if (!edits) throw new Error('the action offered neither a snippet nor an edit');
-    return TextDocument.applyEdits(document, edits);
+    if (!edits) throw new Error('the action offered no edit');
+    return TextDocument.applyEdits(TextDocument.create(URI, 'rules', 0, text), edits);
 };
 
 // The group form is what the game reads at a modifiable slot, and writing it by hand means knowing

@@ -12,7 +12,7 @@ import com.intellij.diff.requests.SimpleDiffRequest
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
@@ -184,7 +184,7 @@ object SharedBaseFlow {
             val target = Path.of(System.getProperty("java.io.tmpdir"), fileName)
             Files.writeString(target, diff)
             val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(target) ?: return
-            FileEditorManager.getInstance(project).openFile(file, false)
+            OpenFileDescriptor(project, file).navigate(false)
         } catch (_: Exception) {
             // A temp file that cannot be written only costs the preview, never the extraction.
         }
@@ -265,7 +265,7 @@ object SharedBaseFlow {
         } catch (_: Exception) {
             null
         } ?: return
-        FileEditorManager.getInstance(project).openFile(file, true)
+        OpenFileDescriptor(project, file).navigate(true)
     }
 
     /**

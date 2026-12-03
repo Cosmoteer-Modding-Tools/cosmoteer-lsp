@@ -97,6 +97,10 @@ export interface CosmoteerSettings {
         // means something different from where it is written. Hint severity keeps it out of the
         // Problems panel.
         validateRedundantOverrides: boolean;
+        // When true (the default), flag an override that an inherited member never sees: the base
+        // reads the value through a plain `&` path, which resolves in the base's own file, so a part
+        // overriding `ThrusterForce` still shows the base's number in its inherited `Stats`.
+        validateUnreachedOverrides: boolean;
         // When true (the default), check a `mod.rules` manifest against the metadata the game reads
         // from it: a missing or malformed `ID`/`Name`, which stops the mod loading at all, a field
         // name that is a near miss of a real one, and a declared `StringsFolder`, `Logo` or
@@ -386,6 +390,7 @@ export const defaultSettings: CosmoteerSettings = {
         validateUnusedConstants: true,
         validateDuplicateFields: true,
         validateRedundantOverrides: true,
+        validateUnreachedOverrides: true,
         validateModManifest: true,
         validatePartGeometry: true,
         validateGalaxyGenerators: true,

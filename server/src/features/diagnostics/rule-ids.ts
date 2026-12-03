@@ -283,6 +283,15 @@ const RULE_TABLE = [
         needsGameData: false,
     },
     {
+        id: 'validateUnreachedOverrides',
+        title: 'Override an inherited member never sees',
+        description:
+            'An override that an inherited member does not read, because the base reaches the value through a plain & path that stays in the base file, such as a part overriding a value its inherited Stats still read from the base.',
+        defaultLevel: 'info',
+        setting: 'validateUnreachedOverrides',
+        needsGameData: false,
+    },
+    {
         id: 'validatePartGeometry',
         title: 'Part geometry',
         description:

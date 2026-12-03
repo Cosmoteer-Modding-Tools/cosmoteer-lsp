@@ -4,7 +4,7 @@ import com.google.gson.JsonObject
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.testFramework.LightVirtualFile
@@ -165,7 +165,7 @@ class SchemaSearchDialog(private val project: Project, private val caret: Schema
                     }
                     val page = LightVirtualFile("${hit.label}.md", markdown)
                     page.isWritable = false
-                    FileEditorManager.getInstance(project).openFile(page, true)
+                    OpenFileDescriptor(project, page).navigate(true)
                 }
             }
     }

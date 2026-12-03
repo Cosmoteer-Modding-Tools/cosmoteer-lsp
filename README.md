@@ -74,6 +74,7 @@ All settings live under the `cosmoteerLSPRules.` prefix.
 | `hover.showProvenance` | on | Say where a declaration stands in its group's chain: the value a member replaces and where that one is written, and for a group how many of its fields its bases supply |
 | `diagnostics.validateDuplicateFields` | on | Hint at a group whose fields several other files of the mod write word for word, carrying the "extract shared base file" refactoring that moves them into one base file all of them inherit |
 | `diagnostics.validateRedundantOverrides` | on | Fade a field written with exactly the value its group already inherits, with a remove quick fix. The chain is followed into the game's own `Data` |
+| `diagnostics.validateUnreachedOverrides` | on | Flag an override that an inherited member never sees. A plain `&` path is resolved in the file it is written in, so when a part overrides a value its inherited `Stats` read that way, the stat keeps showing the base's number. A quick fix copies the readers into the part, offered only where the copy provably reads the new value. When the base file is the mod's own, another quick fix rewrites its references to `&~/Part/:/…`, which the game follows to each inheriting part |
 | `diagnostics.validateModManifest` | on | Check the `mod.rules` manifest itself: a missing or malformed `ID` or `Name`, a field name that is a near miss of a real one, and a `StringsFolder`, `Logo` or ship library folder that is not on disk |
 | `diagnostics.validateResourcePickups` | on | Report a storage handing a crew more of a resource than one crew member can carry. The storage subtracts the whole amount from itself while the crew keeps only a stack, so the difference is destroyed. The stack is read from the resource file the id names, with a manifest replacement of that member applied |
 | `diagnostics.validateWeaponCoverage` | on | Report a weapon's `DefaultWeaponCoverage` or `MatchWeaponCoverage` that the game silently ignores or that breaks the weapon: an `Arc` missing the turret's physical arc, a negative width, a `Range` of zero or less, a `RestPosition` outside 0 to 1, `ForceCustomCoverageWidthZero` beside a wide default arc, and a match naming the weapon itself, a component that is not a weapon, or a weapon that matches another one. Fields the weapon kind never reads are faded |
@@ -111,7 +112,7 @@ All settings live under the `cosmoteerLSPRules.` prefix.
 | `decompiler.executablePath` | `""` | Path to your ILSpy or dotPeek executable (auto-detected when empty, searching the PATH and the usual install locations) |
 | `decompiler.tool` | `auto` | Command-line style for the decompiler (`auto` infers ILSpy or dotPeek from the executable name) |
 | `associateShaderFiles` | on | Open `.shader` files with the Cosmoteer Shader language when another extension claims the extension |
-| `formatting.enabled` | on | Document formatting for `.rules` and `.shader` files |
+| `formatting.enabled` | on | Document and selection formatting for `.rules` and `.shader` files |
 | `formatting.formatOnSave` | off | Format before every save, independent of the editor's `formatOnSave` |
 | `trace.server` | `off` | Trace the communication between the editor and the language server |
 
@@ -133,7 +134,7 @@ The server logs its startup and validation timings to the output channel, useful
 **Editing**
 
 -   Syntax highlighting, plus semantic tokens that color references, enum values, math functions and field names from the real parse
--   Code formatting for `.rules` and `.shader` files: re-indents by nesting and normalizes spacing, changing whitespace only. The result must lex to the identical token stream, otherwise the file is left unchanged. Optional format on save
+-   Code formatting for `.rules` and `.shader` files: re-indents by nesting and normalizes spacing, changing whitespace only. The result must lex to the identical token stream, otherwise the file is left unchanged. Format Selection formats only the selected lines, several selections at once included. Optional format on save
 -   Document outline (annotated with each group's resolved schema class) and workspace symbols
 -   Reference-path completion for every reference form the game accepts, including inheritance bases after `:` (siblings, the `^/N/` extend-own-member idiom), virtual-inheritance `:` segments (`&:/…`) and, inside a mod, the mod's own `cosmoteer.rules` convenience globals after `&/`
 -   Folding for every `{ … }` and `[ … ]` body and for multi-line comments, both `/* … */` blocks and runs of `//` banner lines, so a part file reads as its list of components

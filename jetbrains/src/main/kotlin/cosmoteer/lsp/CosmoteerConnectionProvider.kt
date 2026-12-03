@@ -1,16 +1,17 @@
 package cosmoteer.lsp
 
-import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.SystemInfo
+import com.intellij.util.EnvironmentUtil
 import com.redhat.devtools.lsp4ij.LanguageServerManager
 import com.redhat.devtools.lsp4ij.server.ProcessStreamConnectionProvider
 import cosmoteer.PluginPaths
 import cosmoteer.node.ManagedNodeRuntime
 import cosmoteer.settings.CosmoteerSettings
+import java.io.File
 
 /**
  * Launches the bundled `server.mjs` over stdio with a Node.js runtime. Node is taken from the
@@ -43,7 +44,11 @@ class CosmoteerConnectionProvider(project: Project) : ProcessStreamConnectionPro
         val configured = CosmoteerSettings.getInstance().state.nodePath.trim()
         if (configured.isNotEmpty()) return configured
         val executable = if (SystemInfo.isWindows) "node.exe" else "node"
-        PathEnvironmentVariableUtil.findInPath(executable)?.let { return it.absolutePath }
+        // EnvironmentUtil holds the login shell's PATH, which a macOS IDE started from the Dock lacks.
+        EnvironmentUtil.getValue("PATH")?.split(File.pathSeparator)
+            ?.map { File(it, executable) }
+            ?.firstOrNull { it.isFile && it.canExecute() }
+            ?.let { return it.absolutePath }
         ManagedNodeRuntime.executable()?.let { return it.toString() }
         offerDownload(project)
         return executable

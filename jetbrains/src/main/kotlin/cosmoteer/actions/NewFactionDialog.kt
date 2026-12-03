@@ -67,16 +67,16 @@ private class NewFactionDialog(
         setResizable(false)
         colorPanel.selectedColor = DEFAULT_COLOR
         iconField.addBrowseFolderListener(
-            "Faction Icon",
-            "A square PNG, copied into the faction folder.",
             project,
             FileChooserDescriptorFactory.createSingleFileDescriptor("png")
+                .withTitle("Faction Icon")
+                .withDescription("A square PNG, copied into the faction folder.")
         )
         beaconField.addBrowseFolderListener(
-            "FTL Beacon Ship",
-            "The saved ship the beacon is built from, copied into the faction folder.",
             project,
             FileChooserDescriptorFactory.createSingleFileDescriptor("png")
+                .withTitle("FTL Beacon Ship")
+                .withDescription("The saved ship the beacon is built from, copied into the faction folder.")
         )
         suggestNameFromId(idField, nameField)
         init()

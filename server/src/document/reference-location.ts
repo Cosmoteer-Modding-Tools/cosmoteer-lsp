@@ -28,6 +28,16 @@ export const noteDocumentSource = (document: AbstractNodeDocument, text: string)
 };
 
 /**
+ * The text a parsed document was produced from, so an edit built from its offsets can be checked
+ * against exactly what was parsed rather than against a file that may have moved on.
+ *
+ * @param document the parsed document.
+ * @returns the text, or undefined when the parse did not register it.
+ */
+export const documentSourceOf = (document: AbstractNodeDocument): string | undefined =>
+    documentSources.get(document)?.getText();
+
+/**
  * Where an offset of a node really sits in its file.
  *
  * An {@link AbstractNode}'s position records one line and two columns, so a value carried across a

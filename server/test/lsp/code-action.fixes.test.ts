@@ -120,6 +120,26 @@ describe('the fix-all action', () => {
         expect(fixAllAction(doc, URI, { diagnostics: [guess] })).toEqual([]);
     });
 
+    it('leaves a rewrite out that changes what the game reads', () => {
+        const doc = document(SOURCE);
+        const end = SOURCE.indexOf('C = 3') + 5;
+        const span = { start: SOURCE.indexOf('A ='), end: SOURCE.indexOf('A =') + 5 };
+        const copy = finding(doc, span, {
+            rewrite: { title: "Override 'D' here", edits: [{ start: end, end, newText: '\n\tD = &A' }], manual: true },
+        });
+        expect(fixAllAction(doc, URI, { diagnostics: [copy] })).toEqual([]);
+        const [action] = textFixActions(doc, URI, copy);
+        expect(action.isPreferred).toBe(false);
+    });
+
+    it('passes over a finding that carries no fix at all', async () => {
+        const doc = document(SOURCE);
+        const bare: Diagnostic = { range: { start: doc.positionAt(0), end: doc.positionAt(4) }, message: 'finding' };
+        expect(fixAllAction(doc, URI, { diagnostics: [bare] })).toEqual([]);
+        const params = { textDocument: { uri: URI }, range: bare.range, context: { diagnostics: [bare] } };
+        expect(await crossFileFixActions(params, bare, undefined, CancellationToken.None)).toEqual([]);
+    });
+
     it('is offered only when the client asks for a kind that covers it', () => {
         const doc = document(SOURCE);
         const diagnostics = [removalOf(doc, 'A')];

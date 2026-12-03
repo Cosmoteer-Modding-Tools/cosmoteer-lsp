@@ -6,6 +6,9 @@ import {
     ColorPresentationParams,
     DocumentColorParams,
     DocumentFormattingParams,
+    DocumentRangeFormattingParams,
+    DocumentRangesFormattingParams,
+    Range,
     HoverParams,
     InlayHintParams,
     MarkupKind,
@@ -28,9 +31,9 @@ import { warmInheritedClasses } from '../../features/completion/inheritance-reso
 import { buildSemanticTokens } from '../../features/semantic/semantic-tokens.service';
 import { buildShaderSemanticTokens } from '../../features/semantic/shader-semantic-tokens';
 import { computeSignatureHelp } from '../../features/signature/signature-help.service';
-import { formatRulesDocument } from '../../features/formatting/rules-formatter';
+import { formatRulesDocument, isLexicallyEquivalent } from '../../features/formatting/rules-formatter';
 import { formatShaderDocument } from '../../features/formatting/shader-formatter';
-import { minimalReplacementEdits } from '../../features/formatting/formatting.service';
+import { minimalReplacementEdits, rangeFormattingEdits } from '../../features/formatting/formatting.service';
 import { shaderDocumentHover } from '../../features/shader/shader-document-features';
 import { shaderSignatureHelp } from '../../features/shader/shader-signature';
 import { codeLensesFor, resolveCodeLens } from '../../features/structure/code-lens.service';
@@ -146,13 +149,23 @@ const sliceSemanticTokens = (data: number[], startLine: number, endLine: number)
 // punctuation, trailing whitespace). `.rules` formatting is guarded by a lexical-equivalence check
 // and returns no edits rather than risk changing what the game reads. `.shader` files get a plain
 // brace-depth re-indent. `mod.rules` actions are ordinary ObjectText and format like any `.rules`.
-const formattingEdits = (uri: string, options: { tabSize: number; insertSpaces: boolean }): TextEdit[] => {
+// A selection gets the lines of the whole-document result that fall inside it, and a `.rules` file
+// holds those to the same lexical-equivalence check.
+const formattingEdits = (
+    uri: string,
+    options: { tabSize: number; insertSpaces: boolean },
+    ranges?: readonly Range[]
+): TextEdit[] => {
     const document = documents.get(uri);
     if (!document) return [];
     const text = document.getText();
-    const formatted = isShaderDocument(uri) ? formatShaderDocument(text, options) : formatRulesDocument(text, options);
+    const shader = isShaderDocument(uri);
+    const formatted = shader ? formatShaderDocument(text, options) : formatRulesDocument(text, options);
     if (formatted === null) return [];
-    return minimalReplacementEdits(document, formatted);
+    if (!ranges) return minimalReplacementEdits(document, formatted);
+    const edits = rangeFormattingEdits(document, formatted, ranges);
+    if (shader || edits.length === 0) return edits;
+    return isLexicallyEquivalent(text, TextDocument.applyEdits(document, edits)) ? edits : [];
 };
 
 /**
@@ -449,6 +462,25 @@ const handleDocumentFormatting = (params: DocumentFormattingParams) => {
 };
 
 /**
+ * Formats the selected lines with the editor's own indent options. A client that formats several
+ * selections at once sends them together, which is the same request with more ranges.
+ *
+ * @param params the document, the ranges and the indent options the editor is configured with.
+ * @returns the edits, none when formatting is turned off, or null when it failed.
+ */
+const handleRangesFormatting = (params: DocumentRangeFormattingParams | DocumentRangesFormattingParams) => {
+    if (globalSettings.formatting?.enabled === false) return [];
+    try {
+        const ranges = 'ranges' in params ? params.ranges : [params.range];
+        const { tabSize, insertSpaces } = params.options;
+        return formattingEdits(params.textDocument.uri, { tabSize, insertSpaces }, ranges);
+    } catch (e) {
+        traceFailure(e);
+        return null;
+    }
+};
+
+/**
  * Format-on-save (`cosmoteerLSPRules.formatting.formatOnSave`, default off): the edits returned
  * here are applied by the client before the file hits disk. The save event carries no editor
  * indent options, so it formats with tabs, the vanilla `.rules` convention.
@@ -485,5 +517,7 @@ export function register(): void {
     connection.languages.semanticTokens.onRange(handleSemanticTokensRange);
     connection.onSignatureHelp(handleSignatureHelp);
     connection.onDocumentFormatting(handleDocumentFormatting);
+    connection.onDocumentRangeFormatting(handleRangesFormatting);
+    connection.onDocumentRangesFormatting(handleRangesFormatting);
     documents.onWillSaveWaitUntil(handleWillSaveWaitUntil);
 }

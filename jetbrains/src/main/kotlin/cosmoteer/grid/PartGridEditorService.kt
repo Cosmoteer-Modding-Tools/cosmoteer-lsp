@@ -4,7 +4,6 @@ import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.logger
@@ -19,13 +18,13 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.util.Alarm
 import com.redhat.devtools.lsp4ij.LSPIJUtils
+import cosmoteer.actions.positionParamsFor
 import cosmoteer.lsp.PartGridEditParams
 import cosmoteer.lsp.requestFromServer
 import cosmoteer.preview.JcefPageHost
 import cosmoteer.preview.JcefSupport
 import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.TextDocumentIdentifier
-import org.eclipse.lsp4j.TextDocumentPositionParams
 import javax.swing.JComponent
 
 /**
@@ -88,15 +87,7 @@ class PartGridEditorService(private val project: Project) : Disposable {
     /** Queries the server for the tracked part and pushes the payload into the page. */
     private fun render() {
         val (file, offset) = tracked ?: return
-        val params = ReadAction.compute<TextDocumentPositionParams?, RuntimeException> {
-            val document = FileDocumentManager.getInstance().getDocument(file) ?: return@compute null
-            val safeOffset = offset.coerceIn(0, document.textLength)
-            val line = document.getLineNumber(safeOffset)
-            TextDocumentPositionParams(
-                TextDocumentIdentifier(LSPIJUtils.toUri(file).toASCIIString()),
-                Position(line, safeOffset - document.getLineStartOffset(line))
-            )
-        } ?: return
+        val params = positionParamsFor(file, offset) ?: return
         requestFromServer(project) { server -> server.partGridData(params) }
             .thenAccept { data -> postRender(data) }
             .exceptionally { error ->

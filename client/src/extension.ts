@@ -79,12 +79,6 @@ export async function activate(context: ExtensionContext) {
         },
         progressOnInitialization: true,
 
-        // A code action's edit cannot carry a tab stop, so the server offers a snippet only to a client
-        // that says it registers the command that writes one. The protocol has no field for that, which
-        // is what this option is for.
-
-        initializationOptions: { snippetCodeActions: true },
-
         // The server answers open files through the pull model and pushes the whole-mod pass for the
         // rest, so both models write to the Problems panel. One collection for both keeps a file
         // that moves between them from being listed twice.

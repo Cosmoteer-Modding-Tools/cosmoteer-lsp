@@ -314,6 +314,7 @@ export const makeModifiableCodeActions = (
         return [
             snippetCodeAction(
                 { title, kind: CodeActionKind.RefactorInline, uri },
+                textDocument,
                 range,
                 `${name} = ${escapeSnippet(value)}`
             ),
@@ -341,5 +342,5 @@ export const makeModifiableCodeActions = (
         `${indent}}`,
     ].join(lineEnding);
     const title = l10n.t("Make '{0}' modifiable", name);
-    return [snippetCodeAction({ title, kind: CodeActionKind.RefactorRewrite, uri }, range, body)];
+    return [snippetCodeAction({ title, kind: CodeActionKind.RefactorRewrite, uri }, textDocument, range, body)];
 };

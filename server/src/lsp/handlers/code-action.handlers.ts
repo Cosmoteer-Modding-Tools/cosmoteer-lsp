@@ -7,8 +7,12 @@ import {
     Diagnostic,
     Range,
     TextEdit,
+    WorkspaceEdit,
 } from 'vscode-languageserver/node';
+import { readFile } from 'fs/promises';
 import { TextDocument } from 'vscode-languageserver-textdocument';
+import { writableChanges } from '../../mod/write-gate';
+import { uriToFsPath } from '../../workspace/workspace-files';
 import { AbstractNodeDocument } from '../../core/ast/ast';
 import { extractValueCodeAction } from '../../features/refactor/extract-value';
 import { inlineValueCodeAction } from '../../features/refactor/inline-value';
@@ -194,6 +198,7 @@ export const fixOffsetsAreCurrent = (
  */
 const safeFixEdits = (doc: TextDocument, diagnostic: Diagnostic): TextEdit[] => {
     const data = diagnostic.data as ValidationErrorData | undefined;
+    if (data?.rewrite?.manual) return [];
     if (data?.rewrite && fixOffsetsAreCurrent(doc, diagnostic, data.rewrite.edits)) {
         return data.rewrite.edits.map((edit) => rewriteEdit(doc, edit));
     }
@@ -277,7 +282,7 @@ export const textFixActions = (doc: TextDocument, uri: string, diagnostic: Diagn
             title: data.rewrite.title,
             kind: CodeActionKind.QuickFix,
             diagnostics: [diagnostic],
-            isPreferred: true,
+            isPreferred: !data.rewrite.manual,
             edit: { changes: { [uri]: data.rewrite.edits.map((edit) => rewriteEdit(doc, edit)) } },
         });
     }
@@ -626,7 +631,48 @@ export const crossFileFixActions = async (
             });
         }
     }
+    if (data?.virtualize) {
+        const edit = await virtualizeEdit(data.virtualize.changes);
+        if (edit) {
+            actions.push({
+                title: data.virtualize.title,
+                kind: CodeActionKind.QuickFix,
+                diagnostics: [diagnostic],
+                edit,
+            });
+        }
+    }
     return actions;
+};
+
+/**
+ * The edit rewriting base-file references to their `:` form, built from the open buffers where the
+ * author has them and from disk otherwise.
+ *
+ * @param changes the rewrites the finding carried, each with the text it replaces.
+ * @returns the edit, or undefined when a base has moved on since the pass or may not be written.
+ */
+const virtualizeEdit = async (
+    changes: NonNullable<ValidationErrorData['virtualize']>['changes']
+): Promise<WorkspaceEdit | undefined> => {
+    const read = openBufferReadOverride();
+    const edits: Record<string, TextEdit[]> = {};
+    for (const uri of new Set(changes.map((change) => change.uri))) {
+        const fsPath = uriToFsPath(uri);
+        const text = read(fsPath) ?? (await readFile(fsPath, 'utf-8').catch(() => undefined));
+        if (text === undefined) return undefined;
+        const doc = TextDocument.create(uri, 'rules', 0, text);
+        edits[uri] = [];
+        for (const change of changes.filter((candidate) => candidate.uri === uri)) {
+            if (text.slice(change.start, change.end) !== change.oldText) return undefined;
+            edits[uri].push({
+                range: { start: doc.positionAt(change.start), end: doc.positionAt(change.end) },
+                newText: change.newText,
+            });
+        }
+    }
+    const { kept, refused } = writableChanges(edits);
+    return refused.length === 0 ? { changes: kept } : undefined;
 };
 
 /**
