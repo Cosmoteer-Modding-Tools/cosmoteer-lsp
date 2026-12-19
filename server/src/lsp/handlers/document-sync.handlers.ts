@@ -18,7 +18,7 @@ import { hasPullDiagnosticsCapability } from '../../capabilities';
 import { connection, documents, tokenSourceManager } from '../context';
 import { diagnosticsCache, inlayHintCache, semanticTokensCache } from '../document-caches';
 import { forgetDocumentSettings } from '../document-settings';
-import { openDocumentNorms, openParseCache, registerOpenDocument } from '../open-documents';
+import { markProjectIndexesDirty, openDocumentNorms, openParseCache, registerOpenDocument } from '../open-documents';
 import {
     cancelPushValidation,
     computeDiagnosticsCached,
@@ -51,6 +51,8 @@ export function register(): void {
         semanticTokensCache.delete(e.document.uri);
         clearDocumentHighlightCache(e.document.uri);
         ParserResultRegistrar.instance.removeResult(e.document.uri);
+        // The indexes still hold what the buffer said, which a tab closed without saving never wrote.
+        markProjectIndexesDirty(e.document.uri);
         if (wholeWorkspaceEnabled()) {
             // Whole-workspace mode: the file's problems should persist after closing. Clear the
             // editor-uri diagnostics, then re-validate from disk under the canonical (`filePathToUri`)

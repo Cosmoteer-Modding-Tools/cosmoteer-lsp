@@ -22,6 +22,7 @@ import { MentionIndex } from './mention.index';
 import { filePathToUri } from '../document/reference-path';
 import { normalizeUri } from '../document/reference-location';
 import { projectDocuments, uriToFsPath } from './workspace-files';
+import { isUnder } from '../utils/relative-path';
 
 /**
  * Shared machinery for a project-wide index that is built once and kept correct by the
@@ -39,6 +40,35 @@ export abstract class WatchedDocumentIndex {
     private buildPromise?: Promise<void>;
     private readonly dirty = new Set<string>();
     private _revision = 0;
+    /** The folders the last build walked, as paths, or undefined when they hold no workspace folder. */
+    private scopeFolders: string[] | undefined;
+
+    /**
+     * Records the folders a build walks, as the project's scope. The game `Data` root alone is no
+     * project, so a session without a workspace folder takes every document, as before.
+     *
+     * @param folderPaths the folders the build walks.
+     */
+    private scopeTo(folderPaths: string[]): void {
+        const dataRoot = CosmoteerWorkspaceService.instance.dataRootPath;
+        const dataKey = dataRoot ? normalizeUri(dataRoot) : undefined;
+        const paths = folderPaths.map((folder) => uriToFsPath(folder));
+        this.scopeFolders = paths.some((path) => normalizeUri(path) !== dataKey) ? paths : undefined;
+    }
+
+    /**
+     * Whether a document belongs to the project this index was built over. A file opened from
+     * outside the workspace folders, another mod's say, does not: its ids, keys, symbols and actions
+     * would answer for this mod, and stay after its tab closed.
+     *
+     * @param uri the document's uri.
+     * @returns true when the document may be indexed.
+     */
+    private inScope(uri: string): boolean {
+        if (!this.scopeFolders) return true;
+        const path = uriToFsPath(uri);
+        return this.scopeFolders.some((folder) => isUnder(path, folder));
+    }
 
     /**
      * A counter that moves whenever this index's content may have changed: a completed build, a
@@ -193,6 +223,11 @@ export abstract class WatchedDocumentIndex {
                     for (const remaining of uris.slice(ingested)) this.dirty.add(remaining);
                     throw new CancellationError();
                 }
+                // Nothing outside the project was ever indexed, so there is nothing to drop either.
+                if (!this.inScope(uri)) {
+                    ingested++;
+                    continue;
+                }
                 const open = ParserResultRegistrar.instance.getResult(uri);
                 if (open) {
                     if ((await this.indexDocument(open, cancellationToken)) !== false) changed = true;
@@ -240,6 +275,7 @@ export abstract class WatchedDocumentIndex {
      * @param progress the reporter to post a running count to, when a build is shown to the user.
      */
     protected async buildFromProject(folderPaths: string[], progress?: WorkDoneProgressReporter): Promise<void> {
+        this.scopeTo(folderPaths);
         let count = 0;
         const gate = await WatchedDocumentIndex.textGateFor([this], folderPaths);
         const acceptText = (file: string, text: string): boolean => {
@@ -249,7 +285,7 @@ export abstract class WatchedDocumentIndex {
         };
         const options = { acceptText, skipFile: gate?.skipFile };
         for await (const document of projectDocuments(folderPaths, CancellationToken.None, options)) {
-            await this.indexDocument(document, CancellationToken.None);
+            if (this.inScope(document.uri)) await this.indexDocument(document, CancellationToken.None);
             progress?.report(`${++count} files`);
         }
         await this.finishBuild(progress);
@@ -397,6 +433,7 @@ export abstract class WatchedDocumentIndex {
         folderPaths: string[],
         progress: WorkDoneProgressReporter
     ): Promise<void> {
+        for (const index of pending) index.scopeTo(folderPaths);
         const dataRoot = CosmoteerWorkspaceService.instance.dataRootPath;
         const isDataRoot = (folder: string): boolean =>
             !!dataRoot && normalizeUri(uriToFsPath(folder)) === normalizeUri(dataRoot);
@@ -431,7 +468,9 @@ export abstract class WatchedDocumentIndex {
                 acceptText,
                 skipFile: gate?.skipFile,
             })) {
-                for (const index of pending) await index.indexDocument(document, CancellationToken.None);
+                for (const index of pending) {
+                    if (index.inScope(document.uri)) await index.indexDocument(document, CancellationToken.None);
+                }
                 progress.report(`${++count} files`);
             }
         };

@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.2.1
+
+### Fixed
+
+- A file of another mod that is open beside the project no longer adds its IDs, localization keys, symbols and mod actions to the project. Go to definition used to jump into it, even after it was closed or moved away.
+
+- Closing a file without saving no longer leaves its unsaved text in completion, validation and the workspace symbol search.
+
+- Deleting, renaming or moving a folder into the mod now updates completion, validation and the workspace symbol search.
+
 ## 1.2.0
 
 ### Added

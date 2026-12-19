@@ -279,6 +279,18 @@ export class MentionIndex {
         return this.files.has(key);
     }
 
+    /**
+     * The on-disk paths of the indexed files under a folder. A folder that was deleted or moved away
+     * is gone from the disk, so this index is what still knows which files went with it.
+     *
+     * @param folderPath the folder's on-disk path.
+     * @returns the paths of the indexed files below it.
+     */
+    public filesUnder(folderPath: string): string[] {
+        const prefix = `${normalizeUri(folderPath)}/`;
+        return [...this.files].flatMap(([key, file]) => (key.startsWith(prefix) ? [file.path] : []));
+    }
+
     /** Forget everything (e.g. on workspace re-initialization). */
     public reset(): void {
         this.covered = [];

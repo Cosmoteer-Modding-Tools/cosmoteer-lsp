@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## 1.2.1 - 2026-12-19
+
+### Fixed
+
+- A file of another mod that is open beside the project no longer adds its IDs, localization keys, symbols and mod actions to the project. Go to definition used to jump into it, even after it was closed or moved away.
+
+- Closing a file without saving no longer leaves its unsaved text in completion, validation and the workspace symbol search.
+
 ## 1.2.0 - 2026-12-03
 
 ### Added

@@ -6,7 +6,6 @@ import { normalizeUri } from '../document/reference-location';
 import { getStartOfAstNode } from '../utils/ast.utils';
 import { ModAction } from './action';
 import { isActionFragmentDocument, parseModActions, textCouldCarryActions } from './action-parser';
-
 /**
  * A project index of what mod actions do to game-tree nodes, keyed by the target node. Each entry
  * remembers the manifest or fragment whose action contributed it, so re-indexing that source drops
