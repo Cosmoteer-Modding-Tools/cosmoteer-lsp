@@ -1,4 +1,6 @@
-import { CancellationToken, CodeLensRefreshRequest, FileChangeType } from 'vscode-languageserver/node';
+import { CancellationToken, CodeLensRefreshRequest, FileChangeType, FileEvent } from 'vscode-languageserver/node';
+import { stat } from 'fs/promises';
+import { collectRulesFiles } from '../../workspace/rules-file-walk';
 import { hasCodeLensRefreshCapability } from '../../capabilities';
 import { MentionIndex } from '../../workspace/mention.index';
 import { aliasRootIndex } from '../../document/schema/alias-root';
@@ -8,6 +10,7 @@ import { invalidateModContext } from '../../mod/mod-context';
 import { foldPathCase, invalidateFsPath } from '../../workspace/fs-cache';
 import { basenameOf, isManifestBasename, isRulesFileName } from '../../document/document-kind';
 import { filePathToUri } from '../../document/reference-path';
+import { normalizeUri } from '../../document/reference-location';
 import { uriToFsPath } from '../../workspace/workspace-files';
 import { connection } from '../context';
 import { invalidateDerivedCaches } from '../document-caches';
@@ -25,6 +28,52 @@ import {
     retractWorkspaceDiagnostics,
     validateWorkspaceFile,
 } from '../workspace-scan';
+
+/**
+ * The file types the server asks the client to report changes of: rules text, the assets whose
+ * existence is memoized, and a code mod's assembly with its XML doc file.
+ */
+export const WATCHED_FILE_TYPES = ['rules', 'txt', 'png', 'mp3', 'wav', 'ogg', 'shader', 'dll', 'xml'];
+const WATCHED_FILE = new RegExp(`\\.(${WATCHED_FILE_TYPES.join('|')})$`, 'i');
+
+/**
+ * The watcher's changes with each folder expanded into the rules files in it.
+ *
+ * VS Code reports a folder that is deleted, renamed or moved in as one event for the folder and
+ * nothing for the files inside, so every index kept a deleted folder's files and never saw a
+ * moved-in folder's. The catch-all watcher that reports folders reports every other file as well,
+ * and one that is neither a folder nor a watched type is dropped. A deleted path is a folder when
+ * the mention index knew files below it. A folder event is kept beside its files, since dropping
+ * the folder's own path is what refreshes the directory listings.
+ *
+ * @param changes the changes the client reported.
+ * @returns the changes with folders expanded, each change once.
+ */
+const withFolderContents = async (changes: FileEvent[]): Promise<FileEvent[]> => {
+    const out = new Map<string, FileEvent>();
+    const add = (uri: string, type: FileChangeType): void => {
+        out.set(`${type} ${normalizeUri(uri)}`, { uri, type });
+    };
+    for (const change of changes) {
+        if (WATCHED_FILE.test(basenameOf(change.uri))) {
+            add(change.uri, change.type);
+            continue;
+        }
+        const path = uriToFsPath(change.uri);
+        let files: string[];
+        if (change.type === FileChangeType.Deleted) {
+            files = MentionIndex.instance.filesUnder(path);
+            if (files.length === 0) continue;
+        } else {
+            if (!(await stat(path).catch(() => null))?.isDirectory()) continue;
+            files = [];
+            for await (const file of collectRulesFiles(path)) files.push(file);
+        }
+        add(change.uri, change.type);
+        for (const file of files) add(filePathToUri(file), change.type);
+    }
+    return [...out.values()];
+};
 
 /**
  * How many mention-named dependents one notification may pull in. A file whose name is a common
@@ -85,16 +134,14 @@ export function register(): void {
     // create/delete): keep the cached symbol table in step. Deletions drop immediately.
     // Created/externally-changed files are re-read from disk at the next workspace-symbol query.
     connection.onDidChangeWatchedFiles(async (params) => {
+        const changes = await withFolderContents(params.changes);
         const openNorms = wholeWorkspaceEnabled() ? openDocumentNorms() : undefined;
-        const rulesChanges = params.changes.filter((change) => isRulesFileName(basenameOf(change.uri)));
-        const assetChanges = params.changes.filter((change) => !isRulesFileName(basenameOf(change.uri)));
+        const rulesChanges = changes.filter((change) => isRulesFileName(basenameOf(change.uri)));
+        const assetChanges = changes.filter((change) => !isRulesFileName(basenameOf(change.uri)));
         // A code mod being developed in the workspace: its assembly (or the XML doc file beside it) was
         // just rebuilt, so the types and prose merged into the schema are one build behind. The
         // re-extraction runs in the background, since nothing in this handler depends on it.
-        if (
-            codeModAutoRefreshEnabled() &&
-            params.changes.some((change) => /\.(dll|xml)$/i.test(basenameOf(change.uri)))
-        ) {
+        if (codeModAutoRefreshEnabled() && changes.some((change) => /\.(dll|xml)$/i.test(basenameOf(change.uri)))) {
             void refreshModSchema();
         }
         // Asset (sprite/sound/shader) changes only affect the fs-derived caches: dropping the path
@@ -147,7 +194,7 @@ export function register(): void {
         // caches are stale even though their own versions are unchanged. Drop them and ask a
         // pull-capable client to re-pull, which recomputes against the new disk state. Cached scan
         // results of unchanged files can derive from the changed ones the same way.
-        if (params.changes.length > 0) {
+        if (changes.length > 0) {
             invalidateDerivedCaches();
             bumpWorkspaceScanEpoch();
             refreshDependentOpenDocuments();

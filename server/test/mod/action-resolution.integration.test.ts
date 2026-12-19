@@ -1,12 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { join } from 'path';
 import { CancellationToken } from 'vscode-languageserver';
-import { navigate as navigateReference } from '../../src/semantics/navigate-reference';
+import { clearNavigationMemo, navigate as navigateReference } from '../../src/semantics/navigate-reference';
 import { ValidationForValue } from '../../src/features/diagnostics/validator.value';
 import { completeReference } from '../../src/features/completion/autocompletion.reference-path';
-import { AbstractNode, AbstractNodeDocument, GroupNode, ListNode, ValueNode, isGroupNode, isListNode } from '../../src/core/ast/ast';
-import { parseFilePath } from '../../src/utils/ast.utils';
-import { flattenGroup } from '../../src/semantics/effective-group';
+import {
+    AbstractNode,
+    AbstractNodeDocument,
+    GroupNode,
+    ListNode,
+    ValueNode,
+    isGroupNode,
+    isListNode,
+} from '../../src/core/ast/ast';
+import { parseFilePath, parseText } from '../../src/utils/ast.utils';
+import { ParserResultRegistrar } from '../../src/document/parser-result-registrar';
+import { flattenGroup, invalidateEffectiveChainCache } from '../../src/semantics/effective-group';
 import { AddBaseIndex } from '../../src/mod/add-base.index';
 import { MemberInjectionIndex } from '../../src/mod/member-injection.index';
 import { clearModRootCache } from '../../src/mod/mod-root';
@@ -230,5 +239,35 @@ describe('completion offers the appended base and injected members', () => {
     it('does not duplicate a member (injected names appear once)', async () => {
         const options = await complete(`&${PART}/Components/`);
         expect(options.filter((o) => o === 'AddedComp')).toHaveLength(1);
+    });
+});
+
+describe('only the open project contributes actions', () => {
+    const fragment = `Actions\n[\n    {\n        Action = Overrides\n        OverrideIn = "<parts/derived_part.rules>/Part/Components"\n        Overrides\n        {\n            HeatProducer\n            {\n                Type = StaticToggle\n                ToggleOn = true\n            }\n        }\n    }\n]\n`;
+
+    const openBuffer = async (path: string): Promise<unknown> => {
+        ParserResultRegistrar.instance.setResult(path, parseText(fragment, path));
+        MemberInjectionIndex.instance.markDirty(path);
+        await MemberInjectionIndex.instance.ensureBuilt([WORKSPACE_DATA_DIR, MOD_DIR], token);
+        clearNavigationMemo();
+        invalidateEffectiveChainCache();
+        try {
+            return valueOf(await navigate(`&${PART}/Components/HeatProducer/ToggleOn`));
+        } finally {
+            // The file is not on disk, so the reconcile drops what it contributed.
+            ParserResultRegistrar.instance.removeResult(path);
+            MemberInjectionIndex.instance.markDirty(path);
+            await MemberInjectionIndex.instance.ensureBuilt([WORKSPACE_DATA_DIR, MOD_DIR], token);
+            clearNavigationMemo();
+            invalidateEffectiveChainCache();
+        }
+    };
+
+    it('ignores the actions of a file opened from another mod', async () => {
+        expect(await openBuffer(join(FIXTURES_DIR, 'other-mod', 'oc_boost_rework.rules'))).toBe(false);
+    });
+
+    it('still applies the actions of an unsaved buffer inside the mod', async () => {
+        expect(await openBuffer(join(MOD_DIR, 'live_fragment.rules'))).toBe(true);
     });
 });

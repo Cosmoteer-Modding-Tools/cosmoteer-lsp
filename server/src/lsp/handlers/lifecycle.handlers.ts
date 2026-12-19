@@ -11,7 +11,9 @@ import {
     PositionEncodingKind,
     RenameFilesParams,
     TextDocumentSyncKind,
+    WatchKind,
 } from 'vscode-languageserver/node';
+import { WATCHED_FILE_TYPES } from './watched-files.handlers';
 import { clearSharedBaseScanCache } from '../../features/refactor/shared-base/mod-scan';
 import { referenceRepairEdit } from '../../features/refactor/rename-file-references';
 import { uriToFsPath } from '../../workspace/workspace-files';
@@ -331,11 +333,12 @@ const startUpServer = async (): Promise<void> => {
         // A code mod's assembly (and the XML doc file beside it) is watched too: rebuilding a mod
         // the user has open changes the types the schema must know about, and until they are
         // re-extracted every `Type=` the new build added reads as an unknown discriminator.
+        // A folder deleted, renamed or moved in reaches a typed watcher as nothing at all, so a
+        // second watcher reports every path created or deleted, and the handler keeps the folders.
         connection.client.register(DidChangeWatchedFilesNotification.type, {
             watchers: [
-                { globPattern: '**/*.{rules,txt}' },
-                { globPattern: '**/*.{png,mp3,wav,ogg,shader}' },
-                { globPattern: '**/*.{dll,xml}' },
+                { globPattern: `**/*.{${WATCHED_FILE_TYPES.join(',')}}` },
+                { globPattern: '**/*', kind: WatchKind.Create | WatchKind.Delete },
             ],
         });
         // With the watcher in place, the mention index no longer needs its per-query stat sweep
